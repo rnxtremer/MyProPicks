@@ -11,25 +11,80 @@ def _day(d) -> str:
     return f"{d.day} {d:%b %Y}"
 
 
+CAROUSEL = """
+<style>
+[class*="st-key-leavers_"][class*="_row"] { flex-wrap: nowrap; }
+[class*="st-key-leavers_"]:not([class*="_row"]) {
+  min-width: 0; width: 100%; flex: none; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  scroll-behavior: smooth; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+[class*="st-key-leavers_"]:not([class*="_row"])::-webkit-scrollbar { display: none; }
+[class*="st-key-leavers_"]:not([class*="_row"]) > * { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+.mpp-arrow {
+  width: 2.25rem; height: 2.25rem; border-radius: 50%; cursor: pointer; font-size: 1.2rem; line-height: 1;
+  border: 1px solid rgba(128,128,128,.4); background: transparent; color: inherit;
+}
+.mpp-arrow:hover { border-color: currentColor; }
+.mpp-arrow:disabled { opacity: .3; cursor: default; }
+</style>
+<script>
+if (!window.mppCarousel) {
+  window.mppCarousel = true;
+  const track = k => document.querySelector('.st-key-' + k);
+  const sync = () => document.querySelectorAll('.mpp-arrow').forEach(b => {
+    const t = track(b.dataset.track); if (!t) return;
+    const end = t.scrollWidth - t.clientWidth - 2;
+    b.disabled = +b.dataset.dir < 0 ? t.scrollLeft <= 2 : t.scrollLeft >= end;
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.mpp-arrow'); if (!b) return;
+    const t = track(b.dataset.track); if (!t) return;
+    const step = t.clientWidth + (parseFloat(getComputedStyle(t).columnGap) || 0);
+    t.scrollBy({left: +b.dataset.dir * step, behavior: 'smooth'});
+  });
+  document.addEventListener('scroll', () => requestAnimationFrame(sync), true);
+  setInterval(sync, 700);
+}
+</script>
+"""
+
+
+def _arrow(track: str, step: int) -> str:
+    label, sign = ("Previous stock", "‹") if step < 0 else ("Next stock", "›")
+    return (f'<button class="mpp-arrow" data-track="{track}" data-dir="{step}" '
+            f'aria-label="{label}" title="{label}">{sign}</button>')
+
+
 def leavers_report(pf: str) -> None:
     """How each stock leaving the list did, from the day it was added to the day it left."""
     out = leavers(rev, pf)
     out = out[out["added_price"].notna() & out["price"].notna() & out["added_on"].notna()]
     if out.empty:
         return
-    st.markdown("**:material/receipt_long: How the leaving stocks did while in the list**")
+    n = len(out)
+    st.markdown("**:material/receipt_long: How the leaving stocks did while in the list**"
+                + (f" :gray[· {n} stocks, swipe or use the arrows]" if n > 1 else ""))
     removed_on = pd.Timestamp(rev.name)
     hist = price_histories(tuple(out["symbol"]))
     first = min(pd.Timestamp(a) for a in out["added_on"])
     bench = index_series(BENCHMARKS[pf], str((first - pd.Timedelta(days=7)).date()))
-    for r in out.itertuples():
+    track = f"leavers_{pf}"
+    row = st.container(horizontal=True, vertical_alignment="center", gap="small", key=f"{track}_row")
+    if n > 1:
+        with row:
+            st.html(_arrow(track, -1), width="content")
+    slides = row.container(horizontal=True, wrap=False, gap="medium", key=track)
+    if n > 1:
+        with row:
+            st.html(_arrow(track, 1), width="content")
+    for i, r in enumerate(out.itertuples(), 1):
         a0 = pd.Timestamp(r.added_on)
         ret = r.price / r.added_price - 1
         days = (removed_on - a0).days
-        with st.container(border=True):
+        with slides.container(border=True):
             badge = (f":green-badge[:material/trending_up: {ret:+.1%}]" if ret >= 0
                      else f":red-badge[:material/trending_down: {ret:+.1%}]")
-            st.markdown(f"**{r.symbol}** {badge}")
+            st.markdown(f"**{r.symbol}** {badge}" + (f" :gray[{i} of {n}]" if n > 1 else ""))
             left, right = st.columns([1, 2])
             with left:
                 st.metric("Return in the list", f"{ret:+.1%}", border=True,
@@ -54,6 +109,7 @@ def leavers_report(pf: str) -> None:
                     st.caption("No price history.")
 
 st.title("This month's changes")
+st.html(CAROUSEL, unsafe_allow_javascript=True)
 
 rev = current_review()
 if rev is None:

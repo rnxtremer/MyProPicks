@@ -187,6 +187,9 @@ def test_leavers_and_journey_chart(fake_world):
     at = _run("app_pages/this_month.py")
     assert not at.exception, [e.message for e in at.exception]
     assert any("How the leaving stocks did" in m.value for m in at.markdown)
+    # the leaver cards scroll sideways: swipe-snapping track, with the arrow script on the page
+    html = " ".join(h.proto.body for h in at.get("html"))
+    assert "scroll-snap-type" in html and "mpp-arrow" in html
 
 
 def test_journey_chart_formats_are_valid():
