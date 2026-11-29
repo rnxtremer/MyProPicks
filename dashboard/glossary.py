@@ -209,8 +209,10 @@ TERMS: list[dict] = [
          high="Positive: the stock made money while the AI held it.",
          low="Negative: it lost money while held.",
          good="Compare it with the index over the same days: beating the index is what counts.",
-         matters="Shown for every stock leaving the list on the This month page, with a chart marking "
-                 "Added and Removed, and what ₹10,000 would have become.",
+         matters="Shown for every stock leaving the list on the This month page: one card per stock, "
+                 "with a chart marking Added and Removed, the index over the same days, why it left and "
+                 "what ₹10,000 would have become. With more than one leaver the cards sit side by side: "
+                 "swipe, or use the ‹ › arrows, to move between them (\"1 of 3\" shows where you are).",
          example="Added at ₹2,052, removed at ₹3,478: a return of +69.5%, so ₹10,000 became about ₹16,950."),
 
     # ======================= MOMENTUM =======================
